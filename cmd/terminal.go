@@ -60,8 +60,8 @@ func NewTerminal(options ...Option) *Terminal {
 	return term
 }
 
-// WithDebug enables or disables the terminal debug mode.
-func WithDebug(enabled bool) Option {
+// WithDebugs enables or disables the terminal debug mode.
+func WithDebugs(enabled bool) Option {
 	return func(term *Terminal) {
 		term.debug = enabled
 	}

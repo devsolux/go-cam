@@ -68,7 +68,7 @@ func New(options ...func(*Scanner)) (*Scanner, error) {
 	scanner.routeDictionaryPath = os.ExpandEnv(scanner.routeDictionaryPath)
 
 	scanner.term = NewTerminal(
-		WithDebug(scanner.debug),
+		WithDebugs(scanner.debug),
 	)
 
 	if err := scanner.LoadTargets(); err != nil {
