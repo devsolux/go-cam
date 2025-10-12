@@ -2,6 +2,11 @@ name: Tests
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Tag to release (e.g., v0.1.0)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -25,6 +30,9 @@ jobs:
       CGO_ENABLED: '1'
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.version }}
 
       - name: Set up Go
         uses: actions/setup-go@v6
@@ -87,86 +95,6 @@ jobs:
         shell: msys2 {0}
         run: go test -race ./...
 
-  build:
-    name: Build - ${{ matrix.label }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            label: Linux
-          - os: macos-latest
-            label: macOS
-          - os: windows-latest
-            label: Windows (UCRT64)
-            msystem: UCRT64
-    env:
-      CGO_ENABLED: '1'
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.25.2'
-          cache: true
-
-      - name: Set up MSYS2 (Windows)
-        if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: ${{ matrix.msystem }}
-          update: true
-          install: >-
-            git
-          pacboy: >-
-            toolchain:p
-            curl:p
-            openssl:p
-            pkgconf:p
-          path-type: inherit
-
-      - name: Install libcurl + pkg-config (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libcurl4-openssl-dev pkg-config
-
-      - name: Install libcurl + pkg-config (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew update
-          brew install curl pkg-config
-          echo "PKG_CONFIG_PATH=$(brew --prefix)/opt/curl/lib/pkgconfig" >> "$GITHUB_ENV"
-
-      - name: Verify libcurl via pkg-config (Linux/macOS)
-        if: runner.os != 'Windows'
-        run: pkg-config --modversion libcurl
-
-      - name: Verify libcurl via pkg-config (Windows)
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
-        run: pkg-config --modversion libcurl
-
-      - name: Go version (Linux/macOS)
-        if: runner.os != 'Windows'
-        run: go version
-
-      - name: Go version (Windows)
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
-        run: go version
-
-      - name: Build (Linux/macOS)
-        if: runner.os != 'Windows'
-        run: go build ./...
-
-      - name: Build (Windows)
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
-        run: go build ./...
-
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -174,6 +102,10 @@ jobs:
       CGO_ENABLED: '1'
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.version }}
+
       - name: Set up Go
         uses: actions/setup-go@v6
         with:

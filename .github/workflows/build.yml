@@ -27,13 +27,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            label: Linux
+          - os: ubuntu-24.04
+            label: Linux x64
+          - os: ubuntu-24.04-arm64
+            label: Linux arm64
           - os: macos-latest
             label: macOS
-          - os: windows-latest
-            label: Windows (UCRT64)
-            msystem: UCRT64
     env:
       CGO_ENABLED: '1'
     steps:
@@ -47,21 +46,6 @@ jobs:
           # Use the version from go.mod for consistency
           go-version-file: 'go.mod'
           cache: true
-
-      - name: Set up MSYS2 (Windows)
-        if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: ${{ matrix.msystem }}
-          update: true
-          install: >-
-            git
-          pacboy: >-
-            toolchain:p
-            curl:p
-            openssl:p
-            pkgconf:p
-          path-type: inherit
 
       - name: Install build deps (Linux)
         if: runner.os == 'Linux'
@@ -77,20 +61,9 @@ jobs:
           echo "PKG_CONFIG_PATH=$(brew --prefix)/opt/curl/lib/pkgconfig" >> "$GITHUB_ENV"
 
       - name: Verify libcurl via pkg-config (Linux/macOS)
-        if: runner.os != 'Windows'
-        run: pkg-config --modversion libcurl
-
-      - name: Verify libcurl via pkg-config (Windows)
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
-        run: pkg-config --modversion libcurl
-
-      - name: Git guard for MSYS2 (Windows)
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
         run: |
-          git config --global core.autocrlf false
-          git config --global --add safe.directory "$PWD"
+          pkg-config --modversion libcurl
+          pkg-config --cflags --libs libcurl
 
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v6

@@ -1,0 +1,71 @@
+name: Build Release (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Tag to release (e.g., v0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-build:
+    name: Release build - Windows (UCRT64)
+    runs-on: windows-latest
+
+    # Use MSYS2 shell for all run steps
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    env:
+      CGO_ENABLED: '1'
+      # Allow GoReleaser to run from workflow_dispatch by providing the tag explicitly
+      GORELEASER_CURRENT_TAG: ${{ inputs.version }}
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.version }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+          pacboy: >-
+            toolchain:p
+            curl:p
+            openssl:p
+            pkgconf:p
+          path-type: inherit
+
+      - name: Verify libcurl via pkg-config
+        run: pkg-config --modversion libcurl
+
+      - name: Git guard for MSYS2
+        run: |
+          git config --global core.autocrlf false
+          git config --global --add safe.directory "$PWD"
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser-pro
+          version: '~> v2'
+          args: release --clean --single-target -f .goreleaser-win.yml
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}

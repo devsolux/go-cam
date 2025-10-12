@@ -1,5 +1,8 @@
 version: 2
 
+env:
+  - GO111MODULE=on
+
 before:
   hooks:
     - go mod tidy
@@ -11,15 +14,35 @@ builds:
     goos:
       - linux
       - darwin
-      - windows
     goarch:
-      - arm64
       - amd64
+      - arm64
     flags:
       - -trimpath
     ldflags:
       - -s -w
-    mod_timestamp: "{{ .CommitTimestamp }}"
+    mod_timestamp: "{{ .CommitDate }}"
+    overrides:
+      # Linux cross-compile toolchains
+      - goos: linux
+        goarch: arm64
+        env:
+          - CC=aarch64-linux-gnu-gcc
+          - CXX=aarch64-linux-gnu-g++
+          - PKG_CONFIG=aarch64-linux-gnu-pkg-config
+      - goos: linux
+        goarch: amd64
+        env:
+          - CC=x86_64-linux-gnu-gcc
+          - CXX=x86_64-linux-gnu-g++
+          - PKG_CONFIG=pkg-config
+      # For darwin on macOS runners typically don't need overrides.
+      # - goos: darwin
+      #   goarch: arm64
+      #   env:
+      #     - CC=aarch64-apple-darwin23-clang
+      #     - CXX=aarch64-apple-darwin23-clang++
+      #     - SDKROOT=${MACOSX_SDK_PATH}
 
 archives:
   - id: default
@@ -30,7 +53,7 @@ checksum:
   name_template: "checksums.txt"
 
 snapshot:
-  name_template: "{{ incpatch .Version }}-next"
+  version_template: "{{ incpatch .Version }}-next"
 
 changelog:
   use: git
