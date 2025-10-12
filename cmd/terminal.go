@@ -131,9 +131,9 @@ func (t *Terminal) printQueue() {
 }
 // STEPS
 
-// Option is an alias for a terminal option function.
+// TerminalOption is an alias for a terminal option function.
 // Alias keeps backward compatibility with existing func(*Terminal) options.
-type Option = func(*Terminal)
+type TerminalOption = func(*Terminal)
 
 // TerminalAPI defines the minimal interface exposed by the terminal.
 type TerminalAPI interface {
@@ -206,7 +206,7 @@ const (
 )
 
 // NewTerminal creates a new Terminal.
-func NewTerminal(options ...Option) *Terminal {
+func NewTerminal(options ...TerminalOption) *Terminal {
 	term := &Terminal{
 		defaultOutput: os.Stdout,
 		errorOutput:   os.Stderr,
@@ -223,15 +223,15 @@ func NewTerminal(options ...Option) *Terminal {
 	return term
 }
 
-// WithDebugs enables or disables the terminal debug mode.
-func WithDebugs(enabled bool) Option {
+// WithDebugs enables or disables the terminal debugs mode.
+func WithDebugs(enabled bool) TerminalOption {
 	return func(term *Terminal) {
 		term.debug = enabled
 	}
 }
 
 // WithDefaultOutput sets the default writer on the terminal.
-func WithDefaultOutput(writer io.Writer) Option {
+func WithDefaultOutput(writer io.Writer) TerminalOption {
 	return func(term *Terminal) {
 		if writer != nil {
 			term.defaultOutput = writer
@@ -240,7 +240,7 @@ func WithDefaultOutput(writer io.Writer) Option {
 }
 
 // WithErrorOutput sets the error writer on the terminal.
-func WithErrorOutput(writer io.Writer) Option {
+func WithErrorOutput(writer io.Writer) TerminalOption {
 	return func(term *Terminal) {
 		if writer != nil {
 			term.errorOutput = writer
@@ -250,7 +250,7 @@ func WithErrorOutput(writer io.Writer) Option {
 
 // WithReader sets the reader on the Terminal. By default, if this
 // option is not used, the default reader will be os.Stdin.
-func WithReader(reader io.Reader) Option {
+func WithReader(reader io.Reader) TerminalOption {
 	return func(term *Terminal) {
 		if reader != nil {
 			term.reader = bufio.NewReader(reader)
@@ -261,21 +261,21 @@ func WithReader(reader io.Reader) Option {
 // WithColors sets the use of colors in the terminal. By default, whether or not
 // colors are enabled depends on the user's TTY, but this option can be used
 // to force colors to be enabled or disabled.
-func WithColors(enabled bool) Option {
+func WithColors(enabled bool) TerminalOption {
 	return func(_ *Terminal) {
 		color.NoColor = !enabled
 	}
 }
 
 // WithInteractive enables or disables the terminal interactive mode.
-func WithInteractive(enabled bool) Option {
+func WithInteractive(enabled bool) TerminalOption {
 	return func(term *Terminal) {
 		term.interactive = enabled
 	}
 }
 
 // SetTerminalOptions applies options to the global terminal.
-func SetTerminalOptions(options ...Option) {
+func SetTerminalOptions(options ...TerminalOption) {
 	for _, option := range options {
 		if option != nil {
 			option(globalTerm)

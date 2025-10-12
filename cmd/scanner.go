@@ -9,6 +9,8 @@ import (
 	curl "github.com/Ullaakut/go-curl"
 )
 
+type ScannerOption func(*Scanner)
+
 const (
 	defaultCredentialDictionaryPath = "${GOPATH}/src/github.com/devsolux/go-cam/dictionaries/credentials.json"
 	defaultRouteDictionaryPath      = "${GOPATH}/src/github.com/devsolux/go-cam/dictionaries/routes"
@@ -34,8 +36,8 @@ type Scanner struct {
 	routes      Routes
 }
 
-// New creates a new Cameradar Scanner and applies the given options.
-func New(options ...func(*Scanner)) (*Scanner, error) {
+// New creates a new Scanner and applies the given options.
+func New(options ...ScannerOption) (*Scanner, error) {
 	if err := curl.GlobalInit(curl.GLOBAL_ALL); err != nil {
 		return nil, fmt.Errorf("unable to initialize curl library: %w", err)
 	}
@@ -93,28 +95,28 @@ func New(options ...func(*Scanner)) (*Scanner, error) {
 }
 
 // WithTargets specifies the targets to scan and attack.
-func WithTargets(targets []string) func(s *Scanner) {
+func WithTargets(targets []string) ScannerOption {
 	return func(s *Scanner) {
 		s.targets = targets
 	}
 }
 
 // WithPorts specifies the ports to scan and attack.
-func WithPorts(ports []string) func(s *Scanner) {
+func WithPorts(ports []string) ScannerOption {
 	return func(s *Scanner) {
 		s.ports = ports
 	}
 }
 
 // WithDebug specifies whether or not to enable debug logs.
-func WithDebug(debug bool) func(s *Scanner) {
+func WithDebug(debug bool) ScannerOption {
 	return func(s *Scanner) {
 		s.debug = debug
 	}
 }
 
 // WithVerbose specifies whether or not to enable verbose logs.
-func WithVerbose(verbose bool) func(s *Scanner) {
+func WithVerbose(verbose bool) ScannerOption {
 	return func(s *Scanner) {
 		s.verbose = verbose
 	}
@@ -122,35 +124,35 @@ func WithVerbose(verbose bool) func(s *Scanner) {
 
 // WithCustomCredentials specifies a custom credential dictionary
 // to use for the attacks.
-func WithCustomCredentials(dictionaryPath string) func(s *Scanner) {
+func WithCustomCredentials(dictionaryPath string) ScannerOption {
 	return func(s *Scanner) {
 		s.credentialDictionaryPath = dictionaryPath
 	}
 }
 
 // WithCustomRoutes specifies a custom route dictionary to use for the attacks.
-func WithCustomRoutes(dictionaryPath string) func(s *Scanner) {
+func WithCustomRoutes(dictionaryPath string) ScannerOption {
 	return func(s *Scanner) {
 		s.routeDictionaryPath = dictionaryPath
 	}
 }
 
 // WithScanSpeed specifies the speed at which the scan should be executed.
-func WithScanSpeed(speed int) func(s *Scanner) {
+func WithScanSpeed(speed int) ScannerOption {
 	return func(s *Scanner) {
 		s.scanSpeed = speed
 	}
 }
 
 // WithAttackInterval specifies the interval between attack attempts.
-func WithAttackInterval(interval time.Duration) func(s *Scanner) {
+func WithAttackInterval(interval time.Duration) ScannerOption {
 	return func(s *Scanner) {
 		s.attackInterval = interval
 	}
 }
 
 // WithTimeout specifies the attack request timeout duration.
-func WithTimeout(timeout time.Duration) func(s *Scanner) {
+func WithTimeout(timeout time.Duration) ScannerOption {
 	return func(s *Scanner) {
 		s.timeout = timeout
 	}

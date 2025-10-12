@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/devsolux/go-cam/cmd"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
+	cmd "github.com/devsolux/go-cam/cmd"
 )
 
 func parseArguments() error {
@@ -58,7 +58,7 @@ func main() {
 		printErr(err)
 	}
 
-	opts := []cmd.Option{
+	opts := []cmd.ScannerOption{
 		cmd.WithTargets(viper.GetStringSlice("targets")),
 		cmd.WithPorts(viper.GetStringSlice("ports")),
 		cmd.WithDebug(viper.GetBool("debug")),
