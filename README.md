@@ -20,7 +20,7 @@ Install (with Go)
 
 ```bash
 go install github.com/devsolux/go-cam@latest
-go-cam <url> [options]
+go-cam [options]
 ```
 
 Options
@@ -62,7 +62,11 @@ go-cam --help
 
 ## Dependencies
 
-### macOS Homebrew libcurl
+### macOS
+
+go-curl is a cgo binding to libcurl, need the libcurl development library and pkg-config available when building. Without those the build will fail.
+
+CGO must be enabled (CGO_ENABLED=1) to use go-curl. Cross-compiling requires a matching libcurl for the target.
 
 ```bash
 xcode-select --install
@@ -71,11 +75,32 @@ brew install curl pkg-config
 export PKG_CONFIG_PATH="$(brew --prefix)/opt/curl/lib/pkgconfig"
 ```
 
-### Linux apt reference
+### Ubuntu / Debian
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y libcurl4-openssl-dev pkg-config
+sudo apt-get install -y libcurl4-openssl-dev pkg-config build-essential
+```
+
+### Fedora / RHEL
+
+```bash
+sudo dnf install -y libcurl-devel pkgconfig make gcc
+```
+
+### Alpine Linux
+
+```bash
+apk add --no-cache curl-dev pkgconfig build-base
+```
+
+### Windows (MSYS2 / MinGW)
+
+```bash
+# Recommended to install MSYS2 and use mingw environment
+# Setup MSYS2: https://github.com/msys2/setup-msys2
+pacman -Syu
+pacman -S --needed mingw-w64-x86_64-toolchain mingw-w64-x86_64-curl mingw-w64-x86_64-pkg-config
 ```
 
 ## Installed Modules

@@ -9,6 +9,7 @@ builds:
     goos:
       - linux
       - darwin
+      - windows
     goarch:
       - arm64     # Apple Silicon / aarch64
       - amd64     # Intel/x86_64
