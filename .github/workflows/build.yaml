@@ -86,6 +86,8 @@ jobs:
         run: pkg-config --modversion libcurl
 
       - name: Install goreleaser
+        env:
+          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
         run: go install github.com/goreleaser/goreleaser/v2@latest
 
       - name: GoReleaser (Linux/macOS)
