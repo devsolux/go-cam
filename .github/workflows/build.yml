@@ -55,13 +55,13 @@ jobs:
           pkg-config --modversion libcurl
           pkg-config --cflags --libs libcurl
 
-      - name: Build (release phase, skip publish) with GoReleaser
+      - name: Prepare split release with GoReleaser (no publish)
         uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser-pro
           version: '~> v2'
-          # Use release --skip=publish so contexts are generated
-          args: release --skip=publish --single-target --clean
+          # Prepare parts; don't publish. Keep single-target to avoid CGO cross-compiles.
+          args: release --split --skip=publish --single-target --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
@@ -84,29 +84,24 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Download build artifacts (keep separate dirs)
+      - name: Download build artifacts (merge into one dist)
         uses: actions/download-artifact@v5
         with:
           pattern: dist-*
           path: dist
-          merge-multiple: false
+          merge-multiple: true
 
-      - name: Inspect merged contexts (optional)
+      - name: Inspect downloaded dist (optional)
         run: |
           echo "Tree of downloaded dist:"
-          ls -la dist
-          find dist -maxdepth 2 -type f | sed 's|^|  |'
+          find dist -maxdepth 2 -type d -print
 
-      - name: Publish with GoReleaser
+      - name: Publish merged release with GoReleaser
         uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser-pro
           version: '~> v2'
-          # Point publish to each dist folder to merge contexts
-          args: >
-            publish
-            --merge dist/dist-Linux
-            --merge dist/dist-macOS
+          args: publish --merge -d dist
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}

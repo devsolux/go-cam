@@ -73,7 +73,7 @@ jobs:
       - name: Upload dist artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dist-${{ runner.os }}
+          name: dist-windows
           path: dist/*
 
   release-publish:
@@ -100,7 +100,7 @@ jobs:
         with:
           distribution: goreleaser-pro
           version: '~> v2'
-          args: publish
+          args: publish -d dist
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # GoReleaser Pro key, if using the 'goreleaser-pro' distribution
