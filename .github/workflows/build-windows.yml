@@ -16,14 +16,12 @@ jobs:
     name: Release build - Windows (UCRT64)
     runs-on: windows-latest
 
-    # Use MSYS2 shell for all run steps
     defaults:
       run:
         shell: msys2 {0}
 
     env:
       CGO_ENABLED: '1'
-      # Allow GoReleaser to run from workflow_dispatch by providing the tag explicitly
       GORELEASER_CURRENT_TAG: ${{ inputs.version }}
 
     steps:
@@ -60,21 +58,24 @@ jobs:
           git config --global core.autocrlf false
           git config --global --add safe.directory "$PWD"
 
-      - name: Run GoReleaser
+      - name: Prepare split release with GoReleaser (no publish)
         uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser-pro
           version: '~> v2'
-          args: build --single-target --clean -f .goreleaser-win.yml
+          # Split + skip publish so contexts are created; single-target avoids CGO cross-compiles
+          args: release --split --skip=publish --single-target --clean -f .goreleaser-win.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
+          GORELEASER_CURRENT_TAG: ${{ inputs.version }}
 
       - name: Upload dist artifacts
         uses: actions/upload-artifact@v4
         with:
           name: dist-windows
-          path: dist/*
+          # Upload the entire dist to keep split context files intact
+          path: dist
 
   release-publish:
     name: Publish release - Windows (UCRT64)
@@ -88,20 +89,25 @@ jobs:
           fetch-depth: 0
           ref: ${{ inputs.version }}
 
-      - name: Download build artifacts
+      - name: Download build artifacts (merge into one dist)
         uses: actions/download-artifact@v5
         with:
           pattern: dist-*
           path: dist
           merge-multiple: true
 
-      - name: publish GoReleaser
+      - name: Inspect downloaded dist (optional)
+        run: |
+          echo "Tree of downloaded dist:"
+          find dist -maxdepth 2 -type d -print
+
+      - name: Publish merged release with GoReleaser
         uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser-pro
           version: '~> v2'
-          args: publish -d dist
+          args: publish --merge -d dist
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # GoReleaser Pro key, if using the 'goreleaser-pro' distribution
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
+          GORELEASER_CURRENT_TAG: ${{ inputs.version }}

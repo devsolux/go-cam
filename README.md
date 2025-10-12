@@ -1,6 +1,6 @@
 # go-cam
 
-[![Build Status](https://github.com/devsolux/go-cam/actions/workflows/go.yaml/badge.svg)](https://github.com/devsolux/go-cam/actions/workflows/go.yaml)
+[![Build Status](https://github.com/devsolux/go-cam/actions/workflows/build.yml/badge.svg)](https://github.com/devsolux/go-cam/actions/workflows/build.yml)
 [![License](https://img.shields.io/github/license/devsolux/go-cam)](/LICENSE)
 [![Release](https://img.shields.io/github/v/release/devsolux/go-cam.svg)](https://github.com/devsolux/go-cam/releases/latest)
 
@@ -47,24 +47,33 @@ Notes
 - The mirrored site keeps relative links so you can browse offline.
 - Use the --serve flag to quickly preview the mirror via a local web server.
 
-## Usage Binary (check releases)
+## Usage Binary (macOS)
 
 ```bash
 curl -L -o go-cam_0.1.0_darwin_arm64.tar.gz https://github.com/devsolux/go-cam/releases/download/v0.1.0/go-cam_0.1.0_darwin_arm64.tar.gz
 tar -xzf go-cam_0.1.0_darwin_arm64.tar.gz
 cd go-cam_0.1.0_darwin_arm64
-sudo mv go-cam /usr/local/bin/go-cam
-chmod +x /usr/local/bin/go-cam
+chmod +x go-cam
 
-which go-cam
-go-cam --help
+./go-cam --help
+```
+
+## Usage go-cam (macOS)
+
+```bash
+brew install nmap
+curl -L -o routes https://raw.githubusercontent.com/devsolux/go-cam/refs/heads/main/dictionaries/routes
+curl -L -o credentials.json https://raw.githubusercontent.com/devsolux/go-cam/refs/heads/main/dictionaries/credentials.json
+touch output.json
+./go-cam -t 192.168.178.0/24 --custom-routes ./routes --custom-credentials ./credentials.json --output-file ./output.json
 ```
 
 ## Dependencies
 
 ### macOS
 
-go-curl is a cgo binding to libcurl, need the libcurl development library and pkg-config available when building. Without those the build will fail.
+go-curl is a cgo binding to libcurl, need the libcurl development library and pkg-config available when building.
+Without those the build will fail.
 
 CGO must be enabled (CGO_ENABLED=1) to use go-curl. Cross-compiling requires a matching libcurl for the target.
 
