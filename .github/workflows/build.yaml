@@ -95,6 +95,25 @@ jobs:
         # https://goreleaser.com/cmd/goreleaser_build/
         run: goreleaser build --clean --single-target
 
+      - name: Ensure tags and clean tree (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          # Make repo safe for MSYS2 git and avoid CRLF-induced dirtiness
+          git config --global core.autocrlf false
+          git config --global core.filemode false
+          git config --global --add safe.directory "$PWD"
+          
+          # Ensure all tags are present for goreleaser
+          git fetch --force --tags --prune origin
+          
+          # Reset any line-ending changes so the tree is clean
+          git reset --hard
+          
+          # Optional: verify
+          git describe --tags --always || true
+          git status --porcelain
+
       - name: GoReleaser (Windows)
         if: runner.os == 'Windows'
         shell: msys2 {0}
