@@ -1,9 +1,11 @@
 package cmd
 
 import (
+	"context"
 	"strings"
+	"time"
 
-	"github.com/Ullaakut/nmap/v3"
+	nmap "github.com/Ullaakut/nmap/v3"
 )
 
 // Scan scans the target networks and tries to find RTSP streams within them.
@@ -19,12 +21,26 @@ import (
 func (s *Scanner) Scan() ([]Stream, error) {
 	s.term.StartStep("Scanning the network")
 
-	nmapScanner, err := nmap.NewScanner(
+	// Build nmap options, joining ports into a single string if provided.
+	opts := []nmap.Option{
 		nmap.WithTargets(s.targets...),
-		nmap.WithPorts(s.ports...),
 		nmap.WithServiceInfo(),
 		nmap.WithTimingTemplate(timingFromInt(s.scanSpeed)),
-	)
+	}
+	if len(s.ports) > 0 {
+		portsOpt := strings.Join(s.ports, ",")
+		opts = append(opts, nmap.WithPorts(portsOpt))
+	}
+
+	// Context with timeout (use s.timeout if set, otherwise default to 5 minutes).
+	timeout := s.timeout
+	if timeout <= 0 {
+		timeout = 5 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	nmapScanner, err := nmap.NewScanner(ctx, opts...)
 	if err != nil {
 		return nil, s.term.FailStepf("unable to create network scanner: %v", err)
 	}
@@ -48,6 +64,11 @@ func (s *Scanner) scan(r scanRunner) ([]Stream, error) {
 
 	var streams []Stream
 	for _, host := range results.Hosts {
+		// If host has no addresses or ports, skip.
+		if len(host.Addresses) == 0 || len(host.Ports) == 0 {
+			continue
+		}
+
 		for _, port := range host.Ports {
 			// Only keep open ports
 			if port.State.State != "open" {

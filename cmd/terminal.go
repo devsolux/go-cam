@@ -3,9 +3,9 @@ package cmd
 import (
 	"bufio"
 	"fmt"
-	"strings"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/fatih/color"
 )
@@ -134,6 +134,15 @@ func (t *Terminal) printQueue() {
 // Option is an alias for a terminal option function.
 // Alias keeps backward compatibility with existing func(*Terminal) options.
 type Option = func(*Terminal)
+
+// TerminalAPI defines the minimal interface exposed by the terminal.
+type TerminalAPI interface {
+	StartStep(string)
+	FailStepf(string, ...any) error
+	Infoln(...any)
+	Debugf(string, ...any)
+	EndStep()
+}
 
 // It can write to and prompt users in a command-line interface.
 type Terminal struct {
