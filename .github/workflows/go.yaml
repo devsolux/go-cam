@@ -48,6 +48,7 @@ jobs:
             curl:p
             openssl:p
             pkgconf:p
+          path-type: inherit
 
       - name: Install libcurl + pkg-config (Linux)
         if: runner.os == 'Linux'
@@ -127,6 +128,7 @@ jobs:
             curl:p
             openssl:p
             pkgconf:p
+          path-type: inherit
 
       - name: Install libcurl + pkg-config (Linux)
         if: runner.os == 'Linux'
@@ -235,6 +237,7 @@ jobs:
             curl:p
             openssl:p
             pkgconf:p
+          path-type: inherit
 
       - name: Install libcurl + pkg-config (Linux)
         if: runner.os == 'Linux'
@@ -264,14 +267,14 @@ jobs:
         if: runner.os != 'Windows'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: goreleaser release --clean --skip=publish --single-target
+        run: goreleaser release --clean --single-target
 
       - name: GoReleaser (Windows)
         if: runner.os == 'Windows'
         shell: msys2 {0}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: goreleaser release --clean --skip=publish --single-target
+        run: goreleaser release --clean --single-target
 
       - name: Upload dist artifacts
         uses: actions/upload-artifact@v4
