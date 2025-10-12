@@ -1,3 +1,5 @@
+version: 2
+
 before:
   hooks:
     - go mod tidy
@@ -31,7 +33,7 @@ snapshot:
   name_template: "{{ incpatch .Version }}-next"
 
 changelog:
-  use: github
+  use: git
   sort: asc
   filters:
     exclude:
