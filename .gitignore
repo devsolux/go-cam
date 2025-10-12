@@ -1,0 +1,9 @@
+*.swp
+go-cam
+
+bin/
+dist/
+.idea/
+.direnv/
+vendor
+.DS_Store

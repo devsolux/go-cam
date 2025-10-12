@@ -1,0 +1,157 @@
+name: Go
+
+on:
+  push:
+    tags:
+      - 'v*'
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.2'
+          cache: true
+
+      # CGO deps for Linux
+      - name: Install libcurl + pkg-config (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev pkg-config
+
+      # CGO deps for macOS (in case matrix or runners change later)
+      - name: Install libcurl + pkg-config (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install curl pkg-config
+          echo "PKG_CONFIG_PATH=$(brew --prefix)/opt/curl/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Verify libcurl via pkg-config
+        run: pkg-config --modversion libcurl
+
+      - run: go version
+      - run: go test -race ./...
+
+  build:
+    name: Build - ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: Linux
+          - os: macos-latest
+            label: macOS
+    env:
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.2'
+          cache: true
+
+      - name: Install libcurl + pkg-config (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev pkg-config
+
+      - name: Install libcurl + pkg-config (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install curl pkg-config
+          echo "PKG_CONFIG_PATH=$(brew --prefix)/opt/curl/lib/pkgconfig)" # no export needed, uses $GITHUB_ENV below
+          echo "PKG_CONFIG_PATH=$(brew --prefix)/opt/curl/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Verify libcurl via pkg-config
+        run: pkg-config --modversion libcurl
+
+      - run: go version
+      - run: go build ./...
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.2'
+          cache: true
+
+      - name: Install libcurl + pkg-config (Linux)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev pkg-config
+
+      - name: Install golangci-lint
+        run: go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+
+      - name: Verify libcurl via pkg-config
+        run: pkg-config --modversion libcurl
+
+      - run: make lint
+
+  vulncheck:
+    name: Vulnerability checking
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.2'
+          cache: true
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - run: make vulncheck
+
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    env:
+      CGO_ENABLED: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.2'
+          cache: true
+
+      - name: Install libcurl + pkg-config (Linux)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev pkg-config
+
+      - name: Verify libcurl via pkg-config
+        run: pkg-config --modversion libcurl
+
+      - name: Install goreleaser
+        run: go install github.com/goreleaser/goreleaser/v2@latest
+
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: make release
