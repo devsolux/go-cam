@@ -9,9 +9,19 @@ import (
 )
 
 // Scan scans the target networks and tries to find RTSP streams within them.
+//
+// targets can be:
+//   - a subnet (e.g.: 172.16.100.0/24)
+//   - an IP (e.g.: 172.16.100.10)
+//   - a hostname (e.g.: localhost)
+//   - a range of IPs (e.g.: 172.16.100.10-20)
+//
+// ports can be:
+//   - one or multiple ports and port ranges separated by commas (e.g.: 554,8554-8560,18554-28554)
 func (s *Scanner) Scan() ([]Stream, error) {
 	s.term.StartStep("Scanning the network")
 
+	// Use a context with timeout to avoid hanging scans.
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
@@ -30,17 +40,19 @@ func (s *Scanner) Scan() ([]Stream, error) {
 }
 
 // scanRunner is a minimal local interface to avoid relying on upstream interfaces.
+// This matches your installed nmap version: Run returns a pointer to a slice of strings.
 type scanRunner interface {
-	Run() (*nmap.Run, *string, error)
+	Run() (*nmap.Run, *[]string, error)
 }
 
 func (s *Scanner) scan(r scanRunner) ([]Stream, error) {
 	results, warnings, err := r.Run()
 
 	if warnings != nil && len(*warnings) > 0 {
-		for _, line := range strings.Split(strings.TrimSpace(*warnings), "\n") {
-			if strings.TrimSpace(line) != "" {
-				s.term.Infoln("[Nmap Warning]", line)
+		for _, w := range *warnings {
+			w = strings.TrimSpace(w)
+			if w != "" {
+				s.term.Infoln("[Nmap Warning]", w)
 			}
 		}
 	}
@@ -84,8 +96,8 @@ func (s *Scanner) scan(r scanRunner) ([]Stream, error) {
 	return streams, nil
 }
 
+// Map an int [0..5] to an nmap.Timing. Older versions may not expose named constants.
 func timingFromInt(i int) nmap.Timing {
-	// Clamp to Nmap timing template range [0..5]
 	if i < 0 {
 		i = 0
 	}
