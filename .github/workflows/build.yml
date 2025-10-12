@@ -9,15 +9,6 @@ on:
 permissions:
   contents: write
 
-# cross-compiling a Linux binary on the macOS runner with CGO enabled.
-# The Go runtime’s cgo sources call Linux-only functions (setresgid/setresuid),
-# but the build is using the macOS SDK headers from Xcode, so those symbols don’t exist and the compile fails.
-# What to do
-# Easiest: build only the native target on each runner.
-#  Let the Linux job produce Linux artifacts, macOS produce macOS, Windows produce Windows. With GoReleaser just add --single-target so it doesn’t try to cross-compile.
-# Don’t disable CGO globally if you need libcurl; only avoid cross-compiling with CGO from macOS to Linux
-# (or set up a proper Linux cross toolchain, which is non-trivial because you’d also need Linux libcurl and headers).
-
 jobs:
   release-build:
     name: Release build - ${{ matrix.label }}
@@ -32,7 +23,7 @@ jobs:
           - os: ubuntu-24.04
             label: Linux x64
           # - os: ubuntu-24.04-arm64
-          #  label: Linux arm64
+          #   label: Linux arm64
     env:
       CGO_ENABLED: '1'
     steps:
@@ -43,7 +34,6 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          # Use the version from go.mod for consistency
           go-version-file: 'go.mod'
           cache: true
 
@@ -65,23 +55,22 @@ jobs:
           pkg-config --modversion libcurl
           pkg-config --cflags --libs libcurl
 
-      - name: Build GoReleaser
+      - name: Build (release phase, skip publish) with GoReleaser
         uses: goreleaser/goreleaser-action@v6
         with:
-          # either 'goreleaser' (default) or 'goreleaser-pro'
           distribution: goreleaser-pro
           version: '~> v2'
-          args: build --single-target --clean
+          # Use release --skip=publish so contexts are generated
+          args: release --skip=publish --single-target --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # GoReleaser Pro key, if using the 'goreleaser-pro' distribution
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
 
       - name: Upload dist artifacts
         uses: actions/upload-artifact@v4
         with:
           name: dist-${{ runner.os }}
-          path: dist/*
+          path: dist
 
   release-publish:
     name: Publish release
@@ -95,20 +84,29 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Download build artifacts
+      - name: Download build artifacts (keep separate dirs)
         uses: actions/download-artifact@v5
         with:
           pattern: dist-*
           path: dist
-          merge-multiple: true
+          merge-multiple: false
 
-      - name: publish GoReleaser
+      - name: Inspect merged contexts (optional)
+        run: |
+          echo "Tree of downloaded dist:"
+          ls -la dist
+          find dist -maxdepth 2 -type f | sed 's|^|  |'
+
+      - name: Publish with GoReleaser
         uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser-pro
           version: '~> v2'
-          args: publish
+          # Point publish to each dist folder to merge contexts
+          args: >
+            publish
+            --merge dist/dist-Linux
+            --merge dist/dist-macOS
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # GoReleaser Pro key, if using the 'goreleaser-pro' distribution
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
