@@ -21,26 +21,18 @@ import (
 func (s *Scanner) Scan() ([]Stream, error) {
 	s.term.StartStep("Scanning the network")
 
-	// Build nmap options, joining ports into a single string if provided.
-	opts := []nmap.Option{
-		nmap.WithTargets(s.targets...),
-		nmap.WithServiceInfo(),
-		nmap.WithTimingTemplate(timingFromInt(s.scanSpeed)),
-	}
-	if len(s.ports) > 0 {
-		portsOpt := strings.Join(s.ports, ",")
-		opts = append(opts, nmap.WithPorts(portsOpt))
-	}
-
-	// Context with timeout (use s.timeout if set, otherwise default to 5 minutes).
-	timeout := s.timeout
-	if timeout <= 0 {
-		timeout = 5 * time.Minute
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	// Match example behavior: use a context with a reasonable timeout.
+	// Adjust as needed (expose via Scanner config if preferred).
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
-	nmapScanner, err := nmap.NewScanner(ctx, opts...)
+	nmapScanner, err := nmap.NewScanner(
+		ctx,
+		nmap.WithTargets(s.targets...),
+		nmap.WithPorts(s.ports...),
+		nmap.WithServiceInfo(),
+		nmap.WithTimingTemplate(timingFromInt(s.scanSpeed)),
+	)
 	if err != nil {
 		return nil, s.term.FailStepf("unable to create network scanner: %v", err)
 	}
@@ -49,26 +41,27 @@ func (s *Scanner) Scan() ([]Stream, error) {
 }
 
 // scanRunner is a minimal local interface to avoid relying on upstream interfaces.
+// Note: warnings are returned as a pointer to a slice in current v3.
 type scanRunner interface {
-	Run() (*nmap.Run, []string, error)
+	Run() (*nmap.Run, *[]string, error)
 }
 
 func (s *Scanner) scan(r scanRunner) ([]Stream, error) {
 	results, warnings, err := r.Run()
-	for _, w := range warnings {
-		s.term.Infoln("[Nmap Warning]", w)
+
+	if warnings != nil && len(*warnings) > 0 {
+		for _, w := range *warnings {
+			s.term.Infoln("[Nmap Warning]", w)
+		}
 	}
+
 	if err != nil {
 		return nil, s.term.FailStepf("error while scanning network: %v", err)
 	}
 
 	var streams []Stream
-	for _, host := range results.Hosts {
-		// If host has no addresses or ports, skip.
-		if len(host.Addresses) == 0 || len(host.Ports) == 0 {
-			continue
-		}
 
+	for _, host := range results.Hosts {
 		for _, port := range host.Ports {
 			// Only keep open ports
 			if port.State.State != "open" {

@@ -7,7 +7,6 @@ import (
 	"io"
 
 	curl "github.com/Ullaakut/go-curl"
-	"github.com/fatih/color"
 )
 
 // PrintStreams prints information on each stream.
