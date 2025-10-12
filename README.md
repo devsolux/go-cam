@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/github/license/devsolux/go-cam)](/LICENSE)
 [![Release](https://img.shields.io/github/v/release/devsolux/go-cam.svg)](https://github.com/devsolux/go-cam/releases/latest)
 
-> Clone a website — fast and simple!
+> Detect Surveillance Cameras — fast and simple!
 
 Detect open RTSP hosts, fingerprint device models, brute-force stream routes and credentials with customizable
 dictionaries (see /dictionaries). Outputs a concise, user-friendly report.
