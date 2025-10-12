@@ -2,6 +2,7 @@
 *.dylib
 go-cam
 
+.env
 bin/
 dist/
 .idea/

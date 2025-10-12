@@ -92,8 +92,9 @@ jobs:
         if: runner.os != 'Windows'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # https://goreleaser.com/cmd/goreleaser_build/
-        run: goreleaser build --clean --single-target
+          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
+        # https://goreleaser.com/pro/
+        run: goreleaser release --clean --single-target
 
       - name: Ensure tags and clean tree (Windows)
         if: runner.os == 'Windows'
@@ -119,45 +120,6 @@ jobs:
         shell: msys2 {0}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: goreleaser build --clean --single-target
-
-      - name: Upload dist artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: dist-${{ runner.os }}
-          path: dist/*
-
-  release-publish:
-    name: Publish release
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: release-build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.25.2'
-          cache: true
-
-      - name: Install goreleaser
-        run: go install github.com/goreleaser/goreleaser/v2@latest
-
-      - name: Download build artifacts
-        uses: actions/download-artifact@v5
-        with:
-          pattern: dist-*
-          path: dist
-          merge-multiple: true
-
-      - name: Publish with GoReleaser
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # https://goreleaser.com/cmd/goreleaser_publish/
-        run: goreleaser release --clean
+          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
+        # https://goreleaser.com/pro/
+        run: goreleaser release --clean --single-target
