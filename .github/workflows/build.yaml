@@ -18,7 +18,6 @@ permissions:
 # Don’t disable CGO globally if you need libcurl; only avoid cross-compiling with CGO from macOS to Linux
 # (or set up a proper Linux cross toolchain, which is non-trivial because you’d also need Linux libcurl and headers).
 
-
 jobs:
   release-build:
     name: Release build - ${{ matrix.label }}
@@ -41,12 +40,12 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          fetch-tags: true
 
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.25.2'
+          # Use the version from go.mod for consistency
+          go-version-file: 'go.mod'
           cache: true
 
       - name: Set up MSYS2 (Windows)
@@ -64,15 +63,16 @@ jobs:
             pkgconf:p
           path-type: inherit
 
-      - name: Install libcurl + pkg-config (Linux)
+      - name: Install build deps (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libcurl4-openssl-dev pkg-config
+          sudo apt-get update -y
+          sudo apt-get install -y build-essential libcurl4-openssl-dev pkg-config
 
       - name: Install libcurl + pkg-config (macOS)
         if: runner.os == 'macOS'
         run: |
+          brew update
           brew install curl pkg-config
           echo "PKG_CONFIG_PATH=$(brew --prefix)/opt/curl/lib/pkgconfig" >> "$GITHUB_ENV"
 
@@ -85,39 +85,22 @@ jobs:
         shell: msys2 {0}
         run: pkg-config --modversion libcurl
 
-      - name: Install goreleaser
-        run: go install github.com/goreleaser/goreleaser/v2@latest
-
-      - name: GoReleaser (Linux/macOS)
-        if: runner.os != 'Windows'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # https://goreleaser.com/pro/
-        run: goreleaser release --clean --single-target --key ${{ secrets.GORELEASER_KEY }}
-
-      - name: Ensure tags and clean tree (Windows)
+      - name: Git guard for MSYS2 (Windows)
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
-          # Make repo safe for MSYS2 git and avoid CRLF-induced dirtiness
           git config --global core.autocrlf false
-          git config --global core.filemode false
           git config --global --add safe.directory "$PWD"
-          
-          # Ensure all tags are present for goreleaser
-          git fetch --force --tags --prune origin
-          
-          # Reset any line-ending changes so the tree is clean
-          git reset --hard
-          
-          # Optional: verify
-          git describe --tags --always || true
-          git status --porcelain
 
-      - name: GoReleaser (Windows)
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          # either 'goreleaser' (default) or 'goreleaser-pro'
+          distribution: goreleaser-pro
+          # GoReleaser version: 'latest', 'nightly', or a semver
+          version: '~> v2'
+          args: release --clean --single-target
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # https://goreleaser.com/pro/
-        run: goreleaser release --clean --single-target --key ${{ secrets.GORELEASER_KEY }}
+          # GoReleaser Pro key, if using the 'goreleaser-pro' distribution
+          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
