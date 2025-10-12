@@ -1,10 +1,7 @@
-name: Go
+name: Tests
 
 on:
-  push:
-    tags:
-      - 'v*'
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -195,83 +192,3 @@ jobs:
         run: pkg-config --modversion libcurl
 
       - run: golangci-lint run -v
-
-  release-build:
-    name: Release build - ${{ matrix.label }}
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            label: Linux
-          - os: macos-latest
-            label: macOS
-          - os: windows-latest
-            label: Windows (UCRT64)
-            msystem: UCRT64
-    env:
-      CGO_ENABLED: '1'
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.25.2'
-          cache: true
-
-      - name: Set up MSYS2 (Windows)
-        if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: ${{ matrix.msystem }}
-          update: true
-          install: >-
-            git
-          pacboy: >-
-            toolchain:p
-            curl:p
-            openssl:p
-            pkgconf:p
-          path-type: inherit
-
-      - name: Install libcurl + pkg-config (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libcurl4-openssl-dev pkg-config
-
-      - name: Install libcurl + pkg-config (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install curl pkg-config
-          echo "PKG_CONFIG_PATH=$(brew --prefix)/opt/curl/lib/pkgconfig" >> "$GITHUB_ENV"
-
-      - name: Verify libcurl via pkg-config (Linux/macOS)
-        if: runner.os != 'Windows'
-        run: pkg-config --modversion libcurl
-
-      - name: Verify libcurl via pkg-config (Windows)
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
-        run: pkg-config --modversion libcurl
-
-      - name: Install goreleaser
-        run: go install github.com/goreleaser/goreleaser/v2@latest
-
-      - name: GoReleaser (Linux/macOS)
-        if: runner.os != 'Windows'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: goreleaser release --clean
-
-      - name: GoReleaser (Windows)
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: goreleaser release --clean

@@ -1,0 +1,142 @@
+name: Build Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  pull_request:
+
+permissions:
+  contents: write
+
+# cross-compiling a Linux binary on the macOS runner with CGO enabled.
+# The Go runtime’s cgo sources call Linux-only functions (setresgid/setresuid),
+# but the build is using the macOS SDK headers from Xcode, so those symbols don’t exist and the compile fails.
+# What to do
+# Easiest: build only the native target on each runner.
+#  Let the Linux job produce Linux artifacts, macOS produce macOS, Windows produce Windows. With GoReleaser just add --single-target so it doesn’t try to cross-compile.
+# Don’t disable CGO globally if you need libcurl; only avoid cross-compiling with CGO from macOS to Linux
+# (or set up a proper Linux cross toolchain, which is non-trivial because you’d also need Linux libcurl and headers).
+
+
+jobs:
+  release-build:
+    name: Release build - ${{ matrix.label }}
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: Linux
+          - os: macos-latest
+            label: macOS
+          - os: windows-latest
+            label: Windows (UCRT64)
+            msystem: UCRT64
+    env:
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.2'
+          cache: true
+
+      - name: Set up MSYS2 (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: >-
+            git
+          pacboy: >-
+            toolchain:p
+            curl:p
+            openssl:p
+            pkgconf:p
+          path-type: inherit
+
+      - name: Install libcurl + pkg-config (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev pkg-config
+
+      - name: Install libcurl + pkg-config (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install curl pkg-config
+          echo "PKG_CONFIG_PATH=$(brew --prefix)/opt/curl/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Verify libcurl via pkg-config (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: pkg-config --modversion libcurl
+
+      - name: Verify libcurl via pkg-config (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: pkg-config --modversion libcurl
+
+      - name: Install goreleaser
+        run: go install github.com/goreleaser/goreleaser/v2@latest
+
+      - name: GoReleaser (Linux/macOS)
+        if: runner.os != 'Windows'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # https://goreleaser.com/cmd/goreleaser_build/
+        run: goreleaser build --clean --single-target
+
+      - name: GoReleaser (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: goreleaser build --clean --single-target
+
+      - name: Upload dist artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ runner.os }}
+          path: dist/*
+
+  release-publish:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: release-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.2'
+          cache: true
+
+      - name: Install goreleaser
+        run: go install github.com/goreleaser/goreleaser/v2@latest
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v5
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish with GoReleaser
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # https://goreleaser.com/cmd/goreleaser_publish/
+        run: goreleaser publish
