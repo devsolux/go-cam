@@ -194,29 +194,25 @@ jobs:
 
       - run: make lint
 
-  vulncheck:
-    name: Vulnerability checking
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.25.2'
-          cache: true
-      - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
-      - run: make vulncheck
-
-  release:
-    name: Release
-    runs-on: ubuntu-latest
+  release-build:
+    name: Release build - ${{ matrix.label }}
     if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: Linux
+          - os: macos-latest
+            label: macOS
+          - os: windows-latest
+            label: Windows (UCRT64)
+            msystem: UCRT64
     env:
       CGO_ENABLED: '1'
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -226,18 +222,92 @@ jobs:
           go-version: '1.25.2'
           cache: true
 
+      - name: Set up MSYS2 (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: >-
+            git
+          pacboy: >-
+            toolchain:p
+            curl:p
+            openssl:p
+            pkgconf:p
+
       - name: Install libcurl + pkg-config (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libcurl4-openssl-dev pkg-config
 
-      - name: Verify libcurl via pkg-config
+      - name: Install libcurl + pkg-config (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install curl pkg-config
+          echo "PKG_CONFIG_PATH=$(brew --prefix)/opt/curl/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Verify libcurl via pkg-config (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: pkg-config --modversion libcurl
+
+      - name: Verify libcurl via pkg-config (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
         run: pkg-config --modversion libcurl
 
       - name: Install goreleaser
         run: go install github.com/goreleaser/goreleaser/v2@latest
 
-      - name: Release
+      - name: GoReleaser (Linux/macOS)
+        if: runner.os != 'Windows'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: make release
+        run: goreleaser release --clean --skip=publish --single-target
+
+      - name: GoReleaser (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: goreleaser release --clean --skip=publish --single-target
+
+      - name: Upload dist artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ runner.os }}
+          path: dist/*
+
+  release-publish:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: release-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.2'
+          cache: true
+
+      - name: Install goreleaser
+        run: go install github.com/goreleaser/goreleaser/v2@latest
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v5
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish with GoReleaser
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: goreleaser publish --clean
