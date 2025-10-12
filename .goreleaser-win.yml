@@ -20,7 +20,7 @@ builds:
       - -trimpath
     ldflags:
       - -s -w
-    mod_timestamp: "{{ .CommitDate }}"
+    mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
   - id: default

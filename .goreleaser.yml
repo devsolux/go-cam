@@ -21,7 +21,7 @@ builds:
       - -trimpath
     ldflags:
       - -s -w
-    mod_timestamp: "{{ .CommitDate }}"
+    mod_timestamp: "{{ .CommitTimestamp }}"
     overrides:
       # Linux cross-compile toolchains
       - goos: linux
@@ -47,6 +47,7 @@ builds:
 archives:
   - id: default
     wrap_in_directory: true
+    # The “_v1” and “_v8.0” there are GOAMD64/GOARM64 levels, not your release version.
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ if .Arm }}v{{ .Arm }}{{ end }}"
 
 checksum:
