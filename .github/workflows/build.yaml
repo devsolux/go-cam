@@ -86,17 +86,14 @@ jobs:
         run: pkg-config --modversion libcurl
 
       - name: Install goreleaser
-        env:
-          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
         run: go install github.com/goreleaser/goreleaser/v2@latest
 
       - name: GoReleaser (Linux/macOS)
         if: runner.os != 'Windows'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
         # https://goreleaser.com/pro/
-        run: goreleaser release --clean --single-target
+        run: goreleaser release --clean --single-target --key ${{ secrets.GORELEASER_KEY }}
 
       - name: Ensure tags and clean tree (Windows)
         if: runner.os == 'Windows'
@@ -122,6 +119,5 @@ jobs:
         shell: msys2 {0}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
         # https://goreleaser.com/pro/
-        run: goreleaser release --clean --single-target
+        run: goreleaser release --clean --single-target --key ${{ secrets.GORELEASER_KEY }}
