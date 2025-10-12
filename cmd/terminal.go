@@ -79,7 +79,7 @@ func (t *Terminal) FailStep(err error) error {
 	if t.step == nil {
 		return err
 	}
-	fmt.Fprintln(t.defaultOutput, style.Failure("ko"))
+	fmt.Fprintln(t.defaultOutput, Failure("ko"))
 	t.printQueue()
 	t.step = nil
 	return err
@@ -101,7 +101,7 @@ func (t *Terminal) EndStep() {
 	if t.step == nil {
 		return
 	}
-	fmt.Fprintln(t.defaultOutput, style.Success("ok"))
+	fmt.Fprintln(t.defaultOutput, Success("ok"))
 	t.printQueue()
 	t.step = nil
 }
@@ -120,12 +120,12 @@ func (t *Terminal) printQueue() {
 		switch output.level {
 		case levelDebug:
 			if t.debug {
-				fmt.Fprintf(t.defaultOutput, "  > %s\n", style.Trace(output.content))
+				fmt.Fprintf(t.defaultOutput, "  > %s\n", Trace(output.content))
 			}
 		case levelInfo:
-			fmt.Fprintf(t.defaultOutput, "  > %s\n", style.Trace(output.content))
+			fmt.Fprintf(t.defaultOutput, "  > %s\n", Trace(output.content))
 		case levelError:
-			fmt.Fprintf(t.errorOutput, "  > %s\n", style.Failure(output.content))
+			fmt.Fprintf(t.errorOutput, "  > %s\n", Failure(output.content))
 		}
 	}
 }
