@@ -3,6 +3,7 @@ package cmd
 import (
 	"bufio"
 	"fmt"
+	"strings"
 	"io"
 	"os"
 
@@ -14,6 +15,121 @@ var globalTerm *Terminal
 func init() {
 	globalTerm = NewTerminal()
 }
+
+// STEPS
+type outputLevel int
+
+const (
+	levelDebug outputLevel = iota
+	levelInfo
+	levelError
+)
+
+type stepOutput struct {
+	content string
+	level   outputLevel
+}
+
+type step struct {
+	queue []stepOutput
+}
+
+func (s *step) pushDebug(content string) {
+	s.queue = append(s.queue, stepOutput{
+		level:   levelDebug,
+		content: content,
+	})
+}
+
+func (s *step) pushInfo(content string) {
+	s.queue = append(s.queue, stepOutput{
+		level:   levelInfo,
+		content: content,
+	})
+}
+
+func (s *step) pushError(content string) {
+	s.queue = append(s.queue, stepOutput{
+		level:   levelError,
+		content: content,
+	})
+}
+
+func (t *Terminal) StartStep(label string) {
+	if t.step != nil {
+		t.EndStep()
+	}
+	fmt.Fprint(t.defaultOutput, label, "...")
+	t.step = &step{}
+}
+
+func StartStep(label string) {
+	globalTerm.StartStep(label)
+}
+
+func (t *Terminal) StartStepf(format string, a ...any) {
+	t.StartStep(fmt.Sprintf(format, a...))
+}
+
+func StartStepf(format string, a ...any) {
+	globalTerm.StartStepf(format, a...)
+}
+
+func (t *Terminal) FailStep(err error) error {
+	if t.step == nil {
+		return err
+	}
+	fmt.Fprintln(t.defaultOutput, style.Failure("ko"))
+	t.printQueue()
+	t.step = nil
+	return err
+}
+
+func FailStep(err error) error {
+	return globalTerm.FailStep(err)
+}
+
+func (t *Terminal) FailStepf(format string, a ...any) error {
+	return t.FailStep(fmt.Errorf(format, a...))
+}
+
+func FailStepf(format string, a ...any) error {
+	return globalTerm.FailStepf(format, a...)
+}
+
+func (t *Terminal) EndStep() {
+	if t.step == nil {
+		return
+	}
+	fmt.Fprintln(t.defaultOutput, style.Success("ok"))
+	t.printQueue()
+	t.step = nil
+}
+
+func EndStep() {
+	globalTerm.EndStep()
+}
+
+func (t *Terminal) printQueue() {
+	if t == nil || t.step == nil {
+		return
+	}
+	for _, output := range t.step.queue {
+		output.content = strings.TrimSuffix(output.content, "\n")
+		output.content = strings.ReplaceAll(output.content, "\n", "\n    ")
+		switch output.level {
+		case levelDebug:
+			if t.debug {
+				fmt.Fprintf(t.defaultOutput, "  > %s\n", style.Trace(output.content))
+			}
+		case levelInfo:
+			fmt.Fprintf(t.defaultOutput, "  > %s\n", style.Trace(output.content))
+		case levelError:
+			fmt.Fprintf(t.errorOutput, "  > %s\n", style.Failure(output.content))
+		}
+	}
+}
+// STEPS
 
 // Option is an alias for a terminal option function.
 // Alias keeps backward compatibility with existing func(*Terminal) options.
@@ -41,6 +157,44 @@ type Terminal struct {
 	// values. This can be useful for running outside of a TTY.
 	interactive bool
 }
+
+var (
+	// Success colors a message in bold green to represent success.
+	Success = color.New(color.FgGreen, color.Bold).SprintFunc()
+
+	// Failure colors a message in bold red to represent failure.
+	Failure = color.New(color.FgRed, color.Bold).SprintFunc()
+
+	// Trace colors a message in faint white (usually rendered in gray)
+	// to represent an output of low importance for the user.
+	Trace = color.New(color.FgHiWhite, color.Faint).SprintFunc()
+
+	// Important colors a message in bold to represent an important information.
+	Important = color.New(color.Bold).SprintFunc()
+
+	// Link colors a message in underlined blue to represent a clickable link.
+	Link = color.New(color.FgBlue, color.Underline).SprintFunc()
+)
+
+const (
+	// Check displays ✔
+	SymbolCheck = "\xe2\x9c\x94"
+
+	// Cross displays ✖
+	SymbolCross = "\xe2\x9c\x96"
+
+	// LeftArrow displays ❮
+	SymbolLeftArrow = "\xe2\x9d\xae"
+
+	// RightArrow displays ❯
+	SymbolRightArrow = "\xe2\x9d\xaf"
+
+	// LeftTriangle displays ◀
+	SymbolLeftTriangle = "\xe2\x97\x80"
+
+	// RightTriangle displays ▶
+	SymbolRightTriangle = "\xe2\x96\xb6"
+)
 
 // NewTerminal creates a new Terminal.
 func NewTerminal(options ...Option) *Terminal {
