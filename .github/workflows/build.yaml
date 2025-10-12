@@ -160,4 +160,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # https://goreleaser.com/cmd/goreleaser_publish/
-        run: goreleaser publish
+        run: goreleaser release --clean
