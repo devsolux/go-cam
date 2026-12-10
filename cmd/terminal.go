@@ -59,7 +59,7 @@ func (t *Terminal) StartStep(label string) {
 	if t.step != nil {
 		t.EndStep()
 	}
-	fmt.Fprint(t.defaultOutput, label, "...")
+	_, _ = fmt.Fprint(t.defaultOutput, label, "...")
 	t.step = &step{}
 }
 
@@ -79,7 +79,7 @@ func (t *Terminal) FailStep(err error) error {
 	if t.step == nil {
 		return err
 	}
-	fmt.Fprintln(t.defaultOutput, Failure("ko"))
+	_, _ = fmt.Fprintln(t.defaultOutput, Failure("ko"))
 	t.printQueue()
 	t.step = nil
 	return err
@@ -101,7 +101,7 @@ func (t *Terminal) EndStep() {
 	if t.step == nil {
 		return
 	}
-	fmt.Fprintln(t.defaultOutput, Success("ok"))
+	_, _ = fmt.Fprintln(t.defaultOutput, Success("ok"))
 	t.printQueue()
 	t.step = nil
 }
@@ -120,15 +120,16 @@ func (t *Terminal) printQueue() {
 		switch output.level {
 		case levelDebug:
 			if t.debug {
-				fmt.Fprintf(t.defaultOutput, "  > %s\n", Trace(output.content))
+				_, _ = fmt.Fprintf(t.defaultOutput, "  > %s\n", Trace(output.content))
 			}
 		case levelInfo:
-			fmt.Fprintf(t.defaultOutput, "  > %s\n", Trace(output.content))
+			_, _ = fmt.Fprintf(t.defaultOutput, "  > %s\n", Trace(output.content))
 		case levelError:
-			fmt.Fprintf(t.errorOutput, "  > %s\n", Failure(output.content))
+			_, _ = fmt.Fprintf(t.errorOutput, "  > %s\n", Failure(output.content))
 		}
 	}
 }
+
 // STEPS
 
 // TerminalOption is an alias for a terminal option function.
@@ -290,7 +291,7 @@ func (t *Terminal) Info(a ...any) {
 		return
 	}
 
-	fmt.Fprint(t.defaultOutput, a...)
+	_, _ = fmt.Fprint(t.defaultOutput, a...)
 }
 
 // Info writes an info output on the global terminal's default writer.
@@ -306,7 +307,7 @@ func (t *Terminal) Infoln(a ...any) {
 		return
 	}
 
-	fmt.Fprintln(t.defaultOutput, a...)
+	_, _ = fmt.Fprintln(t.defaultOutput, a...)
 }
 
 // Infoln writes an info output on the global terminal's default writer
@@ -323,7 +324,7 @@ func (t *Terminal) Infof(format string, a ...any) {
 		return
 	}
 
-	fmt.Fprintf(t.defaultOutput, format, a...)
+	_, _ = fmt.Fprintf(t.defaultOutput, format, a...)
 }
 
 // Infof formats according to a format specifier and writes
@@ -344,7 +345,7 @@ func (t *Terminal) Debug(a ...any) {
 		return
 	}
 
-	fmt.Fprint(t.defaultOutput, a...)
+	_, _ = fmt.Fprint(t.defaultOutput, a...)
 }
 
 // Debug writes a debug output on the global terminal's default writer if
@@ -365,7 +366,7 @@ func (t *Terminal) Debugln(a ...any) {
 		return
 	}
 
-	fmt.Fprintln(t.defaultOutput, a...)
+	_, _ = fmt.Fprintln(t.defaultOutput, a...)
 }
 
 // Debugln writes a debug output on the global terminal's default writer if
@@ -386,7 +387,7 @@ func (t *Terminal) Debugf(format string, a ...any) {
 		return
 	}
 
-	fmt.Fprintf(t.defaultOutput, format, a...)
+	_, _ = fmt.Fprintf(t.defaultOutput, format, a...)
 }
 
 // Debugf formats according to a format specifier and writes
@@ -402,7 +403,7 @@ func (t *Terminal) Error(a ...any) {
 		return
 	}
 
-	fmt.Fprint(t.errorOutput, a...)
+	_, _ = fmt.Fprint(t.errorOutput, a...)
 }
 
 // Error writes an error output on the global terminal's error writer.
@@ -418,7 +419,7 @@ func (t *Terminal) Errorln(a ...any) {
 		return
 	}
 
-	fmt.Fprintln(t.errorOutput, a...)
+	_, _ = fmt.Fprintln(t.errorOutput, a...)
 }
 
 // Errorln writes an error output on the global terminal's error writer.
@@ -435,7 +436,7 @@ func (t *Terminal) Errorf(format string, a ...any) {
 		return
 	}
 
-	fmt.Fprintf(t.errorOutput, format, a...)
+	_, _ = fmt.Fprintf(t.errorOutput, format, a...)
 }
 
 // Errorf formats according to a format specifier and writes

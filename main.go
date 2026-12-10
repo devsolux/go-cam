@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
+	cmd "github.com/devsolux/go-cam/cmd"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
-	cmd "github.com/devsolux/go-cam/cmd"
 )
 
 func parseArguments() error {
@@ -25,7 +25,7 @@ func parseArguments() error {
 	pflag.DurationP("attack-interval", "I", 0, "The interval between each attack, higher is stealthier e.g., 2000ms (Default: 0ms)")
 	pflag.DurationP("timeout", "T", 2000*time.Millisecond, "The timeout to use for attack attempts (Default: 2000ms)")
 	pflag.BoolP("debug", "d", false, "Enable debug logs")
-	pflag.BoolP("verbose", "v", false, "Enable verbose verbose logs (not recommended)")
+	pflag.BoolP("verbose", "v", false, "Enable raw curl logs, which may contain credentials")
 	pflag.BoolP("help", "h", false, "Displays this help message")
 
 	viper.AutomaticEnv()
@@ -91,14 +91,12 @@ func main() {
 	}
 
 	if path := viper.GetString("output-file"); path != "" {
-		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0666)
+		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
 		if err != nil {
 			printErr(fmt.Errorf("opening output file %s: %w", path, err))
 		}
-		defer file.Close()
-
 		if err := c.Write(file, streams); err != nil {
-			printErr(fmt.Errorf("writing to output file %s: %w", path, err))
+			printErr(fmt.Errorf("saving output file %s: %w", path, err))
 		}
 	}
 

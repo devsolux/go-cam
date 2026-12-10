@@ -1,134 +1,62 @@
 # go-cam
 
-[![Build Status](https://github.com/devsolux/go-cam/actions/workflows/build.yml/badge.svg)](https://github.com/devsolux/go-cam/actions/workflows/build.yml)
-[![License](https://img.shields.io/github/license/devsolux/go-cam)](/LICENSE)
-[![Release](https://img.shields.io/github/v/release/devsolux/go-cam.svg)](https://github.com/devsolux/go-cam/releases/latest)
+`go-cam` is a Go command-line tool for authorized RTSP camera assessments. It detects RTSP endpoints, identifies camera models when available, and checks whether streams are accessible. The scanner can probe stream paths and credentials, so use it only on systems within the scope of an authorized assessment.
 
-> Detect Surveillance Cameras — fast and simple!
+## Reports
 
-Detect open RTSP hosts, fingerprint device models, brute-force stream routes and credentials with customizable
-dictionaries (see /dictionaries). Outputs a concise, user-friendly report.
+The terminal report shows each device’s address, RTSP port, availability, authentication type, and detected stream paths. Use `--output-file` to save a JSON copy for review. The JSON report records whether credentials were found and leaves the `username` and `password` fields blank. Treat raw `--verbose` curl traces as sensitive because they may contain credentials.
 
-Download
+## Development requirements
 
-- Precompiled binaries for Windows, macOS and Linux are available on the releases page:
-  https://github.com/devsolux/go-cam/releases
+- Go 1.27.5 or later, as specified in [go.mod](go.mod).
+- A C compiler, `pkg-config`, and libcurl development files for the build platform. The libcurl Go binding requires CGO.
+- Nmap on `PATH` when running the scanner.
 
-Install (with Go)
+| Platform | Native dependencies |
+| --- | --- |
+| macOS | Xcode Command Line Tools, libcurl, and pkg-config |
+| Ubuntu or Debian | `build-essential`, `libcurl4-openssl-dev`, and `pkg-config` |
+| Fedora or RHEL | `gcc`, `libcurl-devel`, and `pkgconf-pkg-config` |
+| Alpine Linux | `build-base`, `curl-dev`, and `pkgconf` |
+| Windows | An MSYS2 toolchain with matching libcurl and pkgconf packages |
 
-- If you have the Go toolchain and modules enabled:
+## Repository layout
 
-```bash
-go install github.com/devsolux/go-cam@latest
-go-cam [options]
-```
+| Path | Purpose |
+| --- | --- |
+| [`main.go`](main.go) | CLI entry point and report file handling |
+| [`cmd/`](cmd/) | Scanner, terminal output, and JSON reporting |
+| [`cmd/go-cam-inventory/`](cmd/go-cam-inventory/) | Standalone TCP reachability inventory and JSON output |
+| [`dictionaries/`](dictionaries/) | Stream path and credential dictionaries |
+| [`.github/workflows/build.yml`](.github/workflows/build.yml) | Manually dispatched inventory release workflow |
 
-Options
+## RTSP inventory CLI
 
-- Common CLI options:
-
-```bash
-OPTIONS:
--t, --targets: The targets on which to scan for open RTSP streams - required (ex: 172.16.100.0/24)
--p, --ports: The ports on which to search for RTSP streams (Default: 554,5554,8554)
--s, --scan-speed: The nmap speed preset to use for scanning, lower is stealthier (Default: 4)
--I, --attack-interval: The interval between each attack, higher is stealthier e.g., 2000ms (Default: 0ms)
--T, --timeout: The timeout to use for attack attempts (Default: 2000ms)
--r, --custom-routes: Path to a custom routes dictionary (optional)
--c, --custom-credentials: Path to a custom credentials JSON dictionary (optional)
--o, --output-file: Output scan results as a JSON file. If not specified, results are not written to a file.
--d, --debug: Enable debug logs
--v, --verbose: Enable verbose curl logs (not recommended)
--h, --help: Displays this help message
-```
-
-Notes
-
-- The mirrored site keeps relative links so you can browse offline.
-- Use the --serve flag to quickly preview the mirror via a local web server.
-
-## Usage Binary (macOS)
+`go-cam-inventory` checks TCP reachability for the exact RTSP endpoints you list and writes a JSON report to stdout. It opens a TCP connection through libcurl without sending an application request or attempting authentication. A reachable endpoint indicates that its TCP port accepted a connection. Confirm the application protocol separately when needed.
 
 ```bash
-curl -L -o go-cam_0.1.0_darwin_arm64.tar.gz https://github.com/devsolux/go-cam/releases/download/v0.1.0/go-cam_0.1.0_darwin_arm64.tar.gz
-tar -xzf go-cam_0.1.0_darwin_arm64.tar.gz
-cd go-cam_0.1.0_darwin_arm64
-chmod +x go-cam
-
-./go-cam --help
+go-cam-inventory camera.example:554 '[2001:db8::10]:554' > output.json
 ```
 
-## Usage go-cam (macOS)
+## Inventory releases
+
+Manually run **Release RTSP Inventory** with an existing `vMAJOR.MINOR.PATCH` tag that includes the inventory CLI. Tags such as `v1.2.3-rc.1` produce prereleases. GoReleaser OSS builds one binary per native runner with `build --single-target`, and each job archives its binary with the license. The targets are Linux AMD64, macOS ARM64, and macOS AMD64. The publish job generates release notes on the first run, signs the combined `checksums.txt` with Sigstore, and uses the repository’s `GITHUB_TOKEN` to publish the archives. Re-runs preserve existing notes and refresh the inventory assets. GoReleaser OSS requires no paid license.
+
+The release contains inventory `.tar.gz` archives, the archive checksum manifest, and its Sigstore bundle. Windows packages, Homebrew formulas, and Linux distribution packages are outside this release configuration.
+
+## Local release validation
+
+Run a native snapshot with `make release` after installing GoReleaser OSS and the C build dependencies. On Apple Silicon, the Docker runner exercises a Linux ARM64 build. For a macOS ARM64 build, run the native snapshot on the host. Linux AMD64 builds run on the native GitHub Actions runner.
 
 ```bash
-brew install nmap
-curl -L -o routes https://raw.githubusercontent.com/devsolux/go-cam/refs/heads/main/dictionaries/routes
-curl -L -o credentials.json https://raw.githubusercontent.com/devsolux/go-cam/refs/heads/main/dictionaries/credentials.json
-touch output.json
-./go-cam -t 192.168.178.0/24 --custom-routes ./routes --custom-credentials ./credentials.json --output-file ./output.json
+./release/linux-arm64.sh
+./release/linux-arm64.sh tag-check v1.2.3
 ```
 
-## Dependencies
+The Docker runner requires Docker Desktop and Go on the host. The tag check expects the specified tag to be checked out with a clean working tree. Both modes write the local Linux binary to `dist-linux-arm64/go-cam-inventory`.
 
-### macOS
-
-go-curl is a cgo binding to libcurl, need the libcurl development library and pkg-config available when building.
-Without those the build will fail.
-
-CGO must be enabled (CGO_ENABLED=1) to use go-curl. Cross-compiling requires a matching libcurl for the target.
-
-```bash
-xcode-select --install
-brew install curl pkg-config
-
-export PKG_CONFIG_PATH="$(brew --prefix)/opt/curl/lib/pkgconfig"
-```
-
-### Ubuntu / Debian
-
-```bash
-sudo apt-get update
-sudo apt-get install -y libcurl4-openssl-dev pkg-config build-essential
-```
-
-### Fedora / RHEL
-
-```bash
-sudo dnf install -y libcurl-devel pkgconfig make gcc
-```
-
-### Alpine Linux
-
-```bash
-apk add --no-cache curl-dev pkgconfig build-base
-```
-
-### Windows (MSYS2 / MinGW)
-
-```bash
-# Recommended to install MSYS2 and use mingw environment
-# Setup MSYS2: https://github.com/msys2/setup-msys2
-pacman -Syu
-pacman -S --needed mingw-w64-x86_64-toolchain mingw-w64-x86_64-curl mingw-w64-x86_64-pkg-config
-```
-
-## Installed Modules
-
-```bash
-
-go mod init github.com/devsolux/go-cam
-
-# Latest versions
-go get github.com/Ullaakut/nmap/v3@latest
-go get github.com/Ullaakut/go-curl@v1.0.2
-go get github.com/spf13/pflag@latest
-go get github.com/spf13/viper@latest
-go get github.com/fatih/color@latest
-
-go mod tidy
-```
+Release binaries link to libcurl dynamically. The macOS archives use the Homebrew libcurl dependency. On Linux, check the target distribution’s runtime libcurl and glibc versions against the build environment. The local Docker image uses Debian, and the hosted Linux release uses Ubuntu 24.04, so validate runtime compatibility on the distribution where you plan to use the binary.
 
 ## License
 
-This project is licensed under the terms described in the [LICENSE](LICENSE) file.
-
+See [LICENSE](LICENSE) for the license terms.

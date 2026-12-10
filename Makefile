@@ -23,8 +23,8 @@ lint: ensure-golangci ## Lint the source code
 vulncheck: ensure-govulncheck ## Vulnerability checking
 	@govulncheck ./...
 
-release: ensure-goreleaser ## Release a new version
-	@goreleaser --clean
+release: ensure-goreleaser ## Build a native inventory release snapshot
+	@goreleaser build --snapshot --single-target --clean --output dist/go-cam-inventory
 
 show-all-modules: ## Show all modules (direct + indirect) with available updates
 	@go list -m -u all
@@ -65,11 +65,7 @@ upgrade-patch: ## Patch-only updates and tidy
 	@go mod tidy
 
 upgrade-toolchain:
-	# Set the module’s language version (major.minor only)
-	@go mod edit -go=1.25
-	# Pin exact toolchain (requires Go 1.21+)
-	@go mod edit -toolchain=go1.25.2
-	# Normalize dependencies
+	@go get go@latest
 	@go mod tidy
 
 tools: ## Install helper tools needed by some targets

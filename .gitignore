@@ -1,11 +1,29 @@
-*.swp
-*.dylib
-go-cam
-
+# Local environment and signing material
 .env
-bin/
-dist/
+.env.*
+!.env.example
+!.env.sample
+/cosign.key
+
+# Build and release output
+/go-cam
+/go-cam.exe
+/go-cam-inventory
+/go-cam-inventory.exe
+/bin/
+/dist/
+/dist-linux-arm64/
+/vendor/
+*.dylib
+*.test
+
+# Local reports
+/output.json
+/coverage.out
+/coverage.html
+
+# Editor and system files
 .idea/
 .direnv/
-vendor
+*.swp
 .DS_Store

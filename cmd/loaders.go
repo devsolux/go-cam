@@ -57,7 +57,7 @@ func (s *Scanner) LoadRoutes() error {
 	if err != nil {
 		return fmt.Errorf("unable to open dictionary: %v", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
@@ -102,7 +102,7 @@ func (s *Scanner) LoadTargets() error {
 	if err != nil {
 		return fmt.Errorf("unable to open targets file %q: %v", path, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	bytes, err := io.ReadAll(f)
 	if err != nil {

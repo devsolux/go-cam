@@ -3,8 +3,11 @@ package cmd
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 
 	curl "github.com/Ullaakut/go-curl"
 )
@@ -19,7 +22,8 @@ func (s *Scanner) PrintStreams(streams []Stream) {
 	success := 0
 	for _, stream := range streams {
 		if stream.Available {
-			s.term.Infof("%s\tDevice RTSP URL:\t%s\n", Success(SymbolRightTriangle), Link(GetCameraRTSPURL(stream)))
+			rtspURL := "rtsp://" + streamEndpoint(stream) + "/" + strings.TrimPrefix(stream.Route(), "/")
+			s.term.Infof("%s\tDevice RTSP URL:\t%s\n", Success(SymbolRightTriangle), Link(rtspURL))
 			s.term.Infof("\tAvailable:\t\t%s\n", Success(Success(SymbolCheck)))
 			success++
 		} else {
@@ -46,11 +50,9 @@ func (s *Scanner) PrintStreams(streams []Stream) {
 		}
 
 		if stream.CredentialsFound {
-			s.term.Infof("\tUsername:\t\t%s\n", Success(stream.Username))
-			s.term.Infof("\tPassword:\t\t%s\n", Success(stream.Password))
+			s.term.Infof("\tCredentials found:\t%s\n", Success("yes"))
 		} else {
-			s.term.Infof("\tUsername:\t\t%s\n", Failure("not found"))
-			s.term.Infof("\tPassword:\t\t%s\n", Failure("not found"))
+			s.term.Infof("\tCredentials found:\t%s\n", Failure("no"))
 		}
 
 		s.term.Infoln("\tRTSP routes:")
@@ -74,20 +76,27 @@ func (s *Scanner) PrintStreams(streams []Stream) {
 	}
 }
 
-// Write writes the streams as pretty-printed JSON to the provided writer.
-func (s *Scanner) Write(wc io.WriteCloser, streams []Stream) error {
+// Write writes a JSON report with blank credential fields and closes the writer.
+func (s *Scanner) Write(wc io.WriteCloser, streams []Stream) (err error) {
 	if wc == nil {
 		return nil
 	}
-	defer wc.Close()
+	defer func() {
+		if closeErr := wc.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("closing report: %w", closeErr))
+		}
+	}()
 
-	jsonData, err := json.MarshalIndent(streams, "", "  ")
-	if err != nil {
-		return fmt.Errorf("marshalling results: %w", err)
+	report := slices.Clone(streams)
+	for i := range report {
+		report[i].Username = ""
+		report[i].Password = ""
 	}
 
-	if _, err = wc.Write(append(jsonData, '\n')); err != nil {
-		return fmt.Errorf("writing results to file: %w", err)
+	encoder := json.NewEncoder(wc)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(report); err != nil {
+		return fmt.Errorf("writing report: %w", err)
 	}
 	return nil
 }

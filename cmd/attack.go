@@ -136,7 +136,7 @@ func (s *Scanner) DetectAuthMethods(targets []Stream) []Stream {
 			authMethod = fmt.Sprintf("unknown:%d", targets[i].AuthenticationType)
 		}
 
-		s.term.Debugf("Stream %s uses %s authentication method\n", GetCameraRTSPURL(targets[i]), authMethod)
+		s.term.Debugf("Stream %s uses %s authentication method\n", streamEndpoint(targets[i]), authMethod)
 	}
 
 	return targets
@@ -207,7 +207,7 @@ func (s *Scanner) detectAuthMethod(stream Stream) int {
 	// Perform the request.
 	err := c.Perform()
 	if err != nil {
-		s.term.Errorf("Perform failed for %q (auth %d): %v", attackURL, stream.AuthenticationType, err)
+		s.term.Errorf("Perform failed for %q (auth %d): %v", streamEndpoint(stream), stream.AuthenticationType, err)
 		return -1
 	}
 
@@ -224,7 +224,7 @@ func (s *Scanner) detectAuthMethod(stream Stream) int {
 	}
 
 	if s.debug {
-		s.term.Debugln("DESCRIBE", attackURL, "RTSP/1.0 >", authType)
+		s.term.Debugln("DESCRIBE", streamEndpoint(stream), "RTSP/1.0 >", authType)
 	}
 
 	return authType
@@ -257,7 +257,7 @@ func (s *Scanner) routeAttack(stream Stream, route string) bool {
 	// Perform the request.
 	err := c.Perform()
 	if err != nil {
-		s.term.Errorf("Perform failed for %q (auth %d): %v", attackURL, stream.AuthenticationType, err)
+		s.term.Errorf("Perform failed for %q (auth %d): %v", streamEndpoint(stream), stream.AuthenticationType, err)
 		return false
 	}
 
@@ -274,7 +274,7 @@ func (s *Scanner) routeAttack(stream Stream, route string) bool {
 	}
 
 	if s.debug {
-		s.term.Debugln("DESCRIBE", attackURL, "RTSP/1.0 >", rc)
+		s.term.Debugln("DESCRIBE", streamEndpoint(stream), "RTSP/1.0 >", rc)
 	}
 	// If it's a 401 or 403, it means that the credentials are wrong but the route might be okay.
 	// If it's a 200, the stream is accessed successfully.
@@ -311,7 +311,7 @@ func (s *Scanner) credAttack(stream Stream, username string, password string) bo
 	// Perform the request.
 	err := c.Perform()
 	if err != nil {
-		s.term.Errorf("Perform failed for %q (auth %d): %v", attackURL, stream.AuthenticationType, err)
+		s.term.Errorf("Perform failed for %q (auth %d): %v", streamEndpoint(stream), stream.AuthenticationType, err)
 		return false
 	}
 
@@ -328,7 +328,7 @@ func (s *Scanner) credAttack(stream Stream, username string, password string) bo
 	}
 
 	if s.debug {
-		s.term.Debugln("DESCRIBE", attackURL, "RTSP/1.0 >", rc)
+		s.term.Debugln("DESCRIBE", streamEndpoint(stream), "RTSP/1.0 >", rc)
 	}
 
 	// If it's a 404, it means that the route is incorrect but the credentials might be okay.
@@ -368,7 +368,7 @@ func (s *Scanner) validateStream(stream Stream) bool {
 	// Perform the request.
 	err := c.Perform()
 	if err != nil {
-		s.term.Errorf("Perform failed for %q (auth %d): %v", attackURL, stream.AuthenticationType, err)
+		s.term.Errorf("Perform failed for %q (auth %d): %v", streamEndpoint(stream), stream.AuthenticationType, err)
 		return false
 	}
 
@@ -385,7 +385,7 @@ func (s *Scanner) validateStream(stream Stream) bool {
 	}
 
 	if s.debug {
-		s.term.Debugln("SETUP", attackURL, "RTSP/1.0 >", rc)
+		s.term.Debugln("SETUP", streamEndpoint(stream), "RTSP/1.0 >", rc)
 	}
 
 	// If it's a 200, the stream is accessed successfully.

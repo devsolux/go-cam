@@ -1,107 +1,190 @@
-name: Build Release
+name: Release RTSP Inventory
 
 on:
-  push:
-    tags:
-      - 'v*'
-  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing SemVer tag for the inventory CLI (e.g. v1.2.3)'
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: inventory-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
 
 jobs:
-  release-build:
-    name: Release build - ${{ matrix.label }}
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ${{ matrix.os }}
+  validate:
+    runs-on: ubuntu-24.04
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
+    steps:
+      - name: Validate tag format
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo 'Use a v-prefixed release tag such as v1.2.3 or v1.2.3-rc.1.' >&2
+            exit 1
+          fi
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: tag
+        name: Resolve inventory tag
+        shell: bash
+        run: |
+          commit=$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")
+          test "$(git rev-parse HEAD)" = "$commit"
+          git cat-file -e "$commit:cmd/go-cam-inventory/main.go"
+          printf 'commit=%s\n' "$commit" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: validate
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            label: macOS
-          - os: ubuntu-24.04
-            label: Linux x64
-          # - os: ubuntu-24.04-arm64
-          #   label: Linux arm64
+          - {runner: ubuntu-24.04, goos: linux, goarch: amd64}
+          - {runner: macos-15, goos: darwin, goarch: arm64}
+          - {runner: macos-15-intel, goos: darwin, goarch: amd64}
+          # - {runner: ubuntu-24.04-arm, goos: linux, goarch: arm64}
     env:
       CGO_ENABLED: '1'
+      TARGET_OS: ${{ matrix.goos }}
+      TARGET_ARCH: ${{ matrix.goarch }}
+      RELEASE_COMMIT: ${{ needs.validate.outputs.commit }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7.0.1
         with:
+          ref: ${{ needs.validate.outputs.commit }}
           fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: 'go.mod'
-          cache: true
-
-      - name: Install build deps (Linux)
-        if: runner.os == 'Linux'
+          go-version-file: go.mod
+      - name: Verify native target and tag
+        shell: bash
         run: |
-          sudo apt-get update -y
-          sudo apt-get install -y build-essential libcurl4-openssl-dev pkg-config
-
-      - name: Install libcurl + pkg-config (macOS)
-        if: runner.os == 'macOS'
+          test "$(go env GOHOSTOS)" = "$TARGET_OS"
+          test "$(go env GOHOSTARCH)" = "$TARGET_ARCH"
+          test "$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")" = "$RELEASE_COMMIT"
+      - name: Install Linux build dependencies
+        if: matrix.goos == 'linux'
         run: |
-          brew update
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential libcurl4-openssl-dev pkg-config
+      - name: Install macOS build dependencies
+        if: matrix.goos == 'darwin'
+        run: |
           brew install curl pkg-config
-          echo "PKG_CONFIG_PATH=$(brew --prefix)/opt/curl/lib/pkgconfig" >> "$GITHUB_ENV"
-
-      - name: Verify libcurl via pkg-config (Linux/macOS)
+          printf 'PKG_CONFIG_PATH=%s/lib/pkgconfig\n' "$(brew --prefix curl)" >> "$GITHUB_ENV"
+      - name: Verify libcurl linkage flags
         run: |
           pkg-config --modversion libcurl
           pkg-config --cflags --libs libcurl
-
-      - name: Prepare split release with GoReleaser (no publish)
-        uses: goreleaser/goreleaser-action@v6
+      - name: Build native inventory binary
+        uses: goreleaser/goreleaser-action@v7
         with:
-          distribution: goreleaser-pro
-          version: '~> v2'
-          # Prepare parts; don't publish. Keep single-target to avoid CGO cross-compiles.
-          args: release --split --skip=publish --single-target --clean
+          distribution: goreleaser
+          version: v2.20.3
+          args: build --single-target --output dist/go-cam-inventory
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
-
-      - name: Upload dist artifacts
-        uses: actions/upload-artifact@v4
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GORELEASER_CURRENT_TAG: ${{ inputs.tag }}
+      - name: Package inventory binary and license
+        id: archive
+        shell: bash
+        run: |
+          archive="dist/go-cam-inventory_${RELEASE_TAG#v}_${TARGET_OS}_${TARGET_ARCH}.tar.gz"
+          COPYFILE_DISABLE=1 tar -czf "$archive" -C "$PWD/dist" go-cam-inventory -C "$PWD" LICENSE
+          printf 'path=%s\n' "$archive" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7.0.2
         with:
-          name: dist-${{ runner.os }}
-          path: dist
+          name: inventory-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: ${{ steps.archive.outputs.path }}
+          if-no-files-found: error
 
-  release-publish:
-    name: Publish release
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: release-build
-    runs-on: ubuntu-latest
+  publish:
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
+      id-token: write
+    env:
+      RELEASE_COMMIT: ${{ needs.validate.outputs.commit }}
     steps:
-      - uses: actions/checkout@v5
+      - name: Set artifact directories
+        run: |
+          printf 'INCOMING_DIR=%s/inventory-artifacts\nRELEASE_DIR=%s/inventory-release\n' \
+            "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-
-      - name: Download build artifacts (merge into one dist)
-        uses: actions/download-artifact@v5
+          persist-credentials: false
+      - name: Verify the release tag still points to the built commit
+        shell: bash
+        run: test "$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")" = "$RELEASE_COMMIT"
+      - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: dist-*
-          path: dist
-          merge-multiple: true
-
-      - name: Inspect downloaded dist (optional)
+          pattern: inventory-*
+          path: ${{ env.INCOMING_DIR }}
+      - name: Assemble archives and generate checksums
+        shell: bash
         run: |
-          echo "Tree of downloaded dist:"
-          find dist -maxdepth 2 -type d -print
-
-      - name: Publish merged release with GoReleaser
-        uses: goreleaser/goreleaser-action@v6
-        with:
-          distribution: goreleaser-pro
-          version: '~> v2'
-          args: publish --merge -d dist
+          shopt -s nullglob
+          mkdir -p "$RELEASE_DIR"
+          archives=("$INCOMING_DIR"/inventory-*/*.tar.gz)
+          if (( ${#archives[@]} == 0 )); then
+            echo 'No inventory archives were downloaded.' >&2
+            exit 1
+          fi
+          for archive in "${archives[@]}"; do
+            name=${archive##*/}
+            target=${archive%/*}
+            target=${target##*/inventory-}
+            expected="go-cam-inventory_${RELEASE_TAG#v}_${target/-/_}.tar.gz"
+            if [[ "$name" != "$expected" || -e "$RELEASE_DIR/$name" ]]; then
+              printf 'Unexpected or duplicate archive: %s\n' "$name" >&2
+              exit 1
+            fi
+            cp "$archive" "$RELEASE_DIR/$name"
+          done
+          cd "$RELEASE_DIR"
+          LC_ALL=C sha256sum -- *.tar.gz > checksums.txt
+      - uses: sigstore/cosign-installer@v4.0.0
+      - name: Sign release checksums with Sigstore
+        working-directory: ${{ env.RELEASE_DIR }}
+        run: cosign sign-blob --yes --bundle checksums.txt.sigstore.json checksums.txt
+      - name: Create or refresh inventory release
+        working-directory: ${{ env.RELEASE_DIR }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          prerelease=false
+          if [[ "$RELEASE_TAG" == *-* ]]; then prerelease=true; fi
+
+          assets=(*.tar.gz checksums.txt checksums.txt.sigstore.json)
+          if existing_assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'); then
+            while IFS= read -r asset; do
+              if [[ -n "$asset" && ! -f "$asset" ]]; then
+                printf 'Existing release has an unmanaged asset: %s\n' "$asset" >&2
+                exit 1
+              fi
+            done <<< "$existing_assets"
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --generate-notes \
+              --title "RTSP Inventory $RELEASE_TAG" --prerelease="$prerelease"
+          fi
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease="$prerelease"
