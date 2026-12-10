@@ -83,9 +83,20 @@ jobs:
           sudo apt-get install -y --no-install-recommends build-essential libcurl4-openssl-dev pkg-config
       - name: Install macOS build dependencies
         if: matrix.goos == 'darwin'
+        timeout-minutes: 5
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
         run: |
-          brew install curl pkg-config
-          printf 'PKG_CONFIG_PATH=%s/lib/pkgconfig\n' "$(brew --prefix curl)" >> "$GITHUB_ENV"
+          if ! command -v pkg-config >/dev/null; then
+            brew install pkgconf
+          fi
+          curl_pkg_config="$(brew --prefix curl)/lib/pkgconfig"
+          if [[ ! -f "$curl_pkg_config/libcurl.pc" ]]; then
+            brew install curl
+          fi
+          test -f "$curl_pkg_config/libcurl.pc"
+          printf 'PKG_CONFIG_PATH=%s\n' "$curl_pkg_config" >> "$GITHUB_ENV"
       - name: Verify libcurl linkage flags
         run: |
           pkg-config --modversion libcurl
